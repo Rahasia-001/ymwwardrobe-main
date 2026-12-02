@@ -98,15 +98,21 @@
                 </a>
 
                 <div class="flex items-center justify-between pt-2">
-                    <div class="flex items-center space-x-2.5">
-                        <div class="w-8 h-8 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-bold text-xs">
-                            {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                        </div>
+                    <a href="{{ route('profile.edit') }}" class="flex items-center space-x-2.5 min-w-0 group" title="Profil & Foto Akun">
+                        @if (auth()->user()->avatar_url)
+                            <img src="{{ auth()->user()->avatar_url }}"
+                                 alt="{{ auth()->user()->name }}"
+                                 class="w-8 h-8 rounded-full object-cover border border-stone-700 shrink-0">
+                        @else
+                            <div class="w-8 h-8 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                            </div>
+                        @endif
                         <div class="overflow-hidden">
-                            <p class="text-xs font-semibold text-white truncate max-w-[100px]">{{ auth()->user()->name }}</p>
+                            <p class="text-xs font-semibold text-white group-hover:text-[#D6C7B2] transition-colors truncate max-w-[100px]">{{ auth()->user()->name }}</p>
                             <p class="text-[10px] text-stone-400">Administrator</p>
                         </div>
-                    </div>
+                    </a>
 
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
@@ -131,6 +137,20 @@
 
                 <div class="flex items-center space-x-3">
                     @yield('header_actions')
+                    <a href="{{ route('profile.edit') }}"
+                       class="hidden sm:inline-flex items-center space-x-2 px-2.5 py-1.5 rounded-xl border border-stone-200 bg-stone-50/70 hover:bg-stone-100 transition-colors"
+                       title="Profil Saya">
+                        @if (auth()->user()->avatar_url)
+                            <img src="{{ auth()->user()->avatar_url }}"
+                                 alt="{{ auth()->user()->name }}"
+                                 class="w-7 h-7 rounded-full object-cover border border-stone-200 shrink-0">
+                        @else
+                            <div class="w-7 h-7 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                            </div>
+                        @endif
+                        <span class="text-xs font-semibold text-stone-800 max-w-[120px] truncate">{{ auth()->user()->name }}</span>
+                    </a>
                 </div>
             </header>
 

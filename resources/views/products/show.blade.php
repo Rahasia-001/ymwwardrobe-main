@@ -321,6 +321,8 @@
                     <div class="flex items-center space-x-3">
                         <!-- Add to Cart (Icon Only) -->
                         <button type="button" id="btn-add-to-cart" onclick="handleAddToCart()" 
+                                data-cart-btn
+                                data-product-id="{{ $product->id }}"
                                 class="w-12 h-12 rounded-xl bg-[#8B5E3C] text-white hover:bg-[#7A5235] flex items-center justify-center transition-all active:scale-[0.98] shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="{{ __('Tambah ke Keranjang') }}"
                                 aria-label="{{ __('Tambah ke Keranjang') }}">
@@ -338,7 +340,16 @@
 
                         <!-- Wishlist Toggle -->
                         <button type="button" onclick="handleWishlistToggle()" 
-                                class="w-12 h-12 rounded-xl border border-stone-300 hover:border-[#8B5E3C] flex items-center justify-center text-stone-600 hover:text-red-600 transition-colors shadow-2xs cursor-pointer"
+                                data-wishlist-btn
+                                data-product-id="{{ $product->id }}"
+                                data-active-classes="border-red-300 hover:border-red-400 bg-red-50 hover:bg-red-100 text-red-600"
+                                data-inactive-classes="border-stone-300 hover:border-[#8B5E3C] bg-white text-stone-600 hover:text-red-600"
+                                data-add-title="{{ __('Tambah ke Wishlist') }}"
+                                data-remove-title="{{ __('Hapus dari Wishlist') }}"
+                                data-add-label="{{ __('Tambah :name ke Wishlist', ['name' => $product->name]) }}"
+                                data-remove-label="{{ __('Hapus :name dari Wishlist', ['name' => $product->name]) }}"
+                                aria-pressed="false"
+                                class="w-12 h-12 rounded-xl border border-stone-300 hover:border-[#8B5E3C] bg-white flex items-center justify-center text-stone-600 hover:text-red-600 transition-colors shadow-2xs cursor-pointer"
                                 title="{{ __('Tambah ke Wishlist') }}"
                                 aria-label="{{ __('Tambah ke Wishlist') }}">
                             <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -393,70 +404,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Form Tulis Ulasan (hanya muncul jika punya order completed yang belum di-review) -->
-            @auth
-                @if ($reviewableOrders->isNotEmpty())
-                    <div class="px-6 py-5 border-b border-stone-100 bg-[#FAF8F5]">
-                        <h3 class="text-sm font-bold text-stone-900 mb-3">{{ __('Tulis Ulasan') }}</h3>
-
-                        @if (session('success'))
-                            <div class="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 rounded-xl">
-                                {{ session('success') }}
-                            </div>
-                        @endif
-                        @if (session('error'))
-                            <div class="mb-4 p-3 bg-red-50 border border-red-200 text-xs text-red-700 rounded-xl">
-                                {{ session('error') }}
-                            </div>
-                        @endif
-
-                        <form action="{{ route('review.store', $product) }}" method="POST" class="space-y-4">
-                            @csrf
-
-                            <!-- Pilih Order -->
-                            <div>
-                                <label class="block text-xs font-semibold text-stone-700 mb-1">{{ __('Pesanan yang ingin di-review *') }}</label>
-                                <select name="order_id" required
-                                        class="w-full px-3.5 py-2.5 text-xs bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#8B5E3C] transition-colors">
-                                    @foreach ($reviewableOrders as $order)
-                                        <option value="{{ $order->id }}">
-                                            {{ $order->order_number }} — {{ $order->created_at->translatedFormat('d M Y') }} ({{ $order->formatted_total }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <!-- Rating Bintang -->
-                            <div>
-                                <label class="block text-xs font-semibold text-stone-700 mb-1.5">{{ __('Rating *') }}</label>
-                                <div class="flex items-center space-x-1" id="star-rating-input">
-                                    @for ($i = 1; $i <= 5; $i++)
-                                        <button type="button" onclick="setRating({{ $i }})"
-                                                class="star-btn text-2xl transition-colors {{ $i <= 5 ? 'text-amber-400' : 'text-stone-300' }} hover:text-amber-400 cursor-pointer">
-                                            ★
-                                        </button>
-                                    @endfor
-                                </div>
-                                <input type="hidden" name="rating" id="review-rating-value" value="5">
-                            </div>
-
-                            <!-- Komentar -->
-                            <div>
-                                <label class="block text-xs font-semibold text-stone-700 mb-1">{{ __('Komentar (Opsional)') }}</label>
-                                <textarea name="comment" rows="3" maxlength="1000"
-                                          placeholder="{{ __('Bagikan pengalamanmu menggunakan produk ini...') }}"
-                                          class="w-full px-3.5 py-2.5 text-xs bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#8B5E3C] transition-colors resize-none"></textarea>
-                            </div>
-
-                            <button type="submit"
-                                    class="px-6 py-2.5 bg-[#8B5E3C] text-white text-xs font-semibold rounded-xl hover:bg-[#7A5235] transition-all active:scale-[0.98] shadow-sm">
-                                {{ __('Kirim Ulasan') }}
-                            </button>
-                        </form>
-                    </div>
-                @endif
-            @endauth
 
             <!-- Daftar Ulasan -->
             <div class="divide-y divide-stone-100">
@@ -780,7 +727,6 @@
         }
         const payload = getProductPayload();
         window.YMW.addToCart(payload, false, payload.qty);
-        window.YMW.openDrawer('cart');
     }
 
     function handleCheckout() {
@@ -794,15 +740,7 @@
 
     function handleWishlistToggle() {
         const payload = getProductPayload();
-        window.YMW.toggleWishlist(payload, true);
-    }
-
-    function setRating(value) {
-        document.getElementById('review-rating-value').value = value;
-        document.querySelectorAll('.star-btn').forEach((btn, index) => {
-            btn.classList.toggle('text-amber-400', index < value);
-            btn.classList.toggle('text-stone-300', index >= value);
-        });
+        window.YMW.toggleWishlist(payload, false);
     }
 
     document.addEventListener('DOMContentLoaded', () => {

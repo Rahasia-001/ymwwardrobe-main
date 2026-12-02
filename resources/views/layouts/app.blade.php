@@ -19,7 +19,13 @@
         window.YMW_LOCALE = '{{ app()->getLocale() }}';
         window.YMW_I18N = {
             remove: "{{ __('Hapus') }}",
-            moveToCart: "{{ __('Pindahkan ke Keranjang') }}"
+            moveToCart: "{{ __('Pindahkan ke Keranjang') }}",
+            addedToCart: "{{ __(':name ditambahkan ke keranjang.') }}",
+            addedToWishlist: "{{ __(':name ditambahkan ke wishlist.') }}",
+            removedFromWishlist: "{{ __(':name dihapus dari wishlist.') }}",
+            viewCart: "{{ __('Lihat Keranjang') }}",
+            viewWishlist: "{{ __('Lihat Wishlist') }}",
+            close: "{{ __('Tutup') }}"
         };
     </script>
 

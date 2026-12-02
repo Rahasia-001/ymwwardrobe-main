@@ -202,3 +202,41 @@ it('localizes product card rating and cart button labels in english', function (
         ->assertSee('Rated 4.0 out of 5 (1 reviews)')
         ->assertSee('Add '.$product->name.' to Cart');
 });
+
+it('renders wishlist indicator attributes and active color classes on product cards and product detail page', function () {
+    $product = createTestProduct(['name' => 'Blus Wishlist Indikator']);
+
+    $shopResponse = $this->get(route('shop'));
+    $shopResponse->assertOk()
+        ->assertSee('data-wishlist-btn', false)
+        ->assertSee('data-product-id="'.$product->id.'"', false)
+        ->assertSee('bg-red-600 hover:bg-red-700 text-white opacity-100', false)
+        ->assertSee('Hapus '.$product->name.' dari Wishlist');
+
+    $detailResponse = $this->get(route('product.show', $product->slug));
+    $detailResponse->assertOk()
+        ->assertSee('data-wishlist-btn', false)
+        ->assertSee('data-product-id="'.$product->id.'"', false)
+        ->assertSee('bg-red-50 hover:bg-red-100 text-red-600', false)
+        ->assertSee('Hapus dari Wishlist');
+});
+
+it('does not auto-open cart or wishlist drawer when adding a product and renders toast notification container', function () {
+    $product = createTestProduct(['name' => 'Blus Notifikasi Non Popup']);
+
+    $shopResponse = $this->get(route('shop'));
+    $shopResponse->assertOk()
+        ->assertSee('id="ymw-toast-container"', false)
+        ->assertSee('data-cart-btn', false)
+        ->assertSee('YMW.addToCart(', false)
+        ->assertSee('YMW.toggleWishlist(', false)
+        ->assertDontSee('), true)', false);
+
+    $detailResponse = $this->get(route('product.show', $product->slug));
+    $detailResponse->assertOk()
+        ->assertSee('id="ymw-toast-container"', false)
+        ->assertSee('data-cart-btn', false)
+        ->assertSee('window.YMW.addToCart(payload, false, payload.qty)', false)
+        ->assertSee('window.YMW.toggleWishlist(payload, false)', false)
+        ->assertDontSee("window.YMW.openDrawer('cart')", false);
+});

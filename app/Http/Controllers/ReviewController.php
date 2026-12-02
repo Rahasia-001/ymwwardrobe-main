@@ -58,4 +58,33 @@ class ReviewController extends Controller
 
         return back()->with('success', __('Ulasan berhasil dikirim! Terima kasih atas feedback kamu.'));
     }
+
+    /**
+     * Perbarui ulasan yang sudah pernah diberikan oleh pelanggan dari riwayat pesanan.
+     */
+    public function update(Request $request, Review $review): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ((int) $review->user_id !== (int) $user->id) {
+            abort(403, __('Anda tidak memiliki izin untuk mengubah ulasan ini.'));
+        }
+
+        $order = $review->order;
+        if (! $order || (int) $order->user_id !== (int) $user->id || $order->status !== 'completed') {
+            return back()->with('error', __('Ulasan hanya dapat diubah untuk pesanan yang telah selesai.'));
+        }
+
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $review->update([
+            'rating' => $validated['rating'],
+            'comment' => $validated['comment'] ?? null,
+        ]);
+
+        return back()->with('success', __('Ulasan berhasil diperbarui! Terima kasih atas feedback kamu.'));
+    }
 }

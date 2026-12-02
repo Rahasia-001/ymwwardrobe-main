@@ -82,7 +82,16 @@
 
         <!-- Wishlist Heart Button -->
         <button type="button"
-                onclick="YMW.toggleWishlist({{ Illuminate\Support\Js::from($cartPayload) }}, true)"
+                data-wishlist-btn
+                data-product-id="{{ $product->id }}"
+                data-active-classes="bg-red-600 hover:bg-red-700 text-white opacity-100"
+                data-inactive-classes="bg-white/90 hover:bg-white text-stone-600 hover:text-red-600 opacity-85 sm:opacity-0 group-hover:opacity-100"
+                data-add-title="{{ __('Tambah ke Wishlist') }}"
+                data-remove-title="{{ __('Hapus dari Wishlist') }}"
+                data-add-label="{{ __('Tambah :name ke Wishlist', ['name' => $product->name]) }}"
+                data-remove-label="{{ __('Hapus :name dari Wishlist', ['name' => $product->name]) }}"
+                aria-pressed="false"
+                onclick="YMW.toggleWishlist({{ Illuminate\Support\Js::from($cartPayload) }}, false)"
                 class="card-icon-btn absolute top-2 right-2 w-7 h-7 bg-white/90 hover:bg-white text-stone-600 hover:text-red-600 rounded-full flex items-center justify-center transition-all duration-200 opacity-85 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5E3C] shadow-2xs cursor-pointer z-10"
                 aria-label="{{ __('Tambah :name ke Wishlist', ['name' => $product->name]) }}"
                 title="{{ __('Tambah ke Wishlist') }}">
@@ -120,7 +129,9 @@
                 </div>
 
                 <button type="button"
-                        onclick="YMW.addToCart({{ Illuminate\Support\Js::from($cartPayload) }}, true)"
+                        data-cart-btn
+                        data-product-id="{{ $product->id }}"
+                        onclick="YMW.addToCart({{ Illuminate\Support\Js::from($cartPayload) }}, false)"
                         class="card-icon-btn relative shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#8B5E3C] hover:bg-[#7A5235] active:scale-95 text-white flex items-center justify-center transition-all shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5E3C]"
                         aria-label="{{ __('Tambah :name ke Keranjang', ['name' => $product->name]) }}"
                         title="{{ __('Tambah ke Keranjang') }}">

@@ -155,3 +155,179 @@ it('prevents guests from submitting review', function () {
 
     $response->assertRedirect(route('login'));
 });
+
+it('does not render review submission form on product detail page even for users with completed orders', function () {
+    $product = createReviewTestProduct();
+    $user = User::factory()->create();
+
+    $order = Order::factory()->withStatus('completed')->create([
+        'user_id' => $user->id,
+    ]);
+    $order->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'price' => $product->price,
+        'subtotal' => $product->price,
+    ]);
+
+    $response = $this->actingAs($user)->get(route('product.show', $product->slug));
+
+    $response->assertOk()
+        ->assertDontSee('Tulis Ulasan')
+        ->assertDontSee(route('review.store', $product), false);
+});
+
+it('disables legacy product review submission endpoint outside order history', function () {
+    $product = createReviewTestProduct();
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->post("/product/{$product->id}/review", [
+        'order_id' => 1,
+        'rating' => 5,
+    ]);
+
+    $response->assertNotFound();
+});
+
+it('shows review button only before reviewing and shows edit button after reviewing in order history', function () {
+    $product = createReviewTestProduct();
+    $user = User::factory()->create();
+
+    $order = Order::factory()->withStatus('completed')->create([
+        'user_id' => $user->id,
+    ]);
+    $order->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'price' => $product->price,
+        'subtotal' => $product->price,
+    ]);
+
+    $beforeResponse = $this->actingAs($user)->get(route('orders.index'));
+    $beforeResponse->assertOk()
+        ->assertSee('Beri Ulasan')
+        ->assertDontSee('Edit Ulasan')
+        ->assertDontSee('Sudah Diulas');
+
+    $this->actingAs($user)
+        ->post(route('review.store', $product), [
+            'order_id' => $order->id,
+            'rating' => 4,
+            'comment' => 'Potongan rapi dan nyaman.',
+        ])
+        ->assertRedirect();
+
+    $afterResponse = $this->actingAs($user)->get(route('orders.index'));
+    $afterResponse->assertOk()
+        ->assertDontSee('Beri Ulasan')
+        ->assertSee('Sudah Diulas')
+        ->assertSee('Edit Ulasan')
+        ->assertSee('Potongan rapi dan nyaman.');
+});
+
+it('prevents submitting a second review for the same product and order', function () {
+    $product = createReviewTestProduct();
+    $user = User::factory()->create();
+
+    $order = Order::factory()->withStatus('completed')->create([
+        'user_id' => $user->id,
+    ]);
+    $order->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'price' => $product->price,
+        'subtotal' => $product->price,
+    ]);
+
+    Review::create([
+        'user_id' => $user->id,
+        'product_id' => $product->id,
+        'order_id' => $order->id,
+        'rating' => 5,
+        'comment' => 'Ulasan pertama.',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->post(route('review.store', $product), [
+            'order_id' => $order->id,
+            'rating' => 2,
+            'comment' => 'Ulasan duplikat.',
+        ]);
+
+    $response->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect(Review::where('user_id', $user->id)
+        ->where('product_id', $product->id)
+        ->where('order_id', $order->id)
+        ->count())->toBe(1);
+});
+
+it('allows the review owner to edit their review from order history and prevents other users from editing it', function () {
+    $product = createReviewTestProduct();
+    $owner = User::factory()->create();
+    $otherUser = User::factory()->create();
+
+    $order = Order::factory()->withStatus('completed')->create([
+        'user_id' => $owner->id,
+    ]);
+    $order->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'price' => $product->price,
+        'subtotal' => $product->price,
+    ]);
+
+    $review = Review::create([
+        'user_id' => $owner->id,
+        'product_id' => $product->id,
+        'order_id' => $order->id,
+        'rating' => 3,
+        'comment' => 'Awalnya cukup oke.',
+    ]);
+
+    // Guest cannot update
+    $this->put(route('review.update', $review), [
+        'rating' => 1,
+        'comment' => 'Guest edit',
+    ])->assertRedirect(route('login'));
+
+    // Another user is forbidden
+    $this->actingAs($otherUser)
+        ->put(route('review.update', $review), [
+            'rating' => 1,
+            'comment' => 'Orang lain edit',
+        ])
+        ->assertForbidden();
+
+    // Validation failure keeps original review intact
+    $this->actingAs($owner)
+        ->put(route('review.update', $review), [
+            'rating' => 6,
+            'comment' => 'Invalid rating',
+        ])
+        ->assertSessionHasErrors(['rating']);
+
+    expect($review->fresh()->rating)->toBe(3);
+
+    // Owner updates successfully
+    $updateResponse = $this->actingAs($owner)
+        ->put(route('review.update', $review), [
+            'rating' => 5,
+            'comment' => 'Setelah dicuci ternyata makin nyaman!',
+        ]);
+
+    $updateResponse->assertRedirect()
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('reviews', [
+        'id' => $review->id,
+        'rating' => 5,
+        'comment' => 'Setelah dicuci ternyata makin nyaman!',
+    ]);
+
+    $this->get(route('product.show', $product->slug))
+        ->assertOk()
+        ->assertSee('Setelah dicuci ternyata makin nyaman!')
+        ->assertDontSee('Awalnya cukup oke.');
+});

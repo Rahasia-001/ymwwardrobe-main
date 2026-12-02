@@ -82,8 +82,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
-    // Ulasan Produk
-    Route::post('/product/{product}/review', [ReviewController::class, 'store'])->name('review.store');
+    // Ulasan Produk (hanya diakses melalui Riwayat Pesanan)
+    Route::post('/orders/products/{product}/review', [ReviewController::class, 'store'])->name('review.store');
+    Route::match(['put', 'patch'], '/orders/reviews/{review}', [ReviewController::class, 'update'])->name('review.update');
 });
 
 // Pengalih Bahasa (ID / EN)

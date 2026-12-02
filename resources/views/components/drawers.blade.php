@@ -1,3 +1,10 @@
+<!-- Toast Notification Container -->
+<div id="ymw-toast-container"
+     aria-live="polite"
+     aria-atomic="true"
+     class="fixed top-24 right-4 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-88 pointer-events-none">
+</div>
+
 <!-- Backdrop Overlay -->
 <div id="drawer-backdrop" 
      onclick="YMW.closeAll()"

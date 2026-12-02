@@ -34,6 +34,7 @@ window.YMW = {
         this.updateBadges();
         this.renderCart();
         this.renderWishlist();
+        this.syncWishlistButtons();
 
         // Bind global key listener for Escape
         document.addEventListener('keydown', (e) => {
@@ -61,6 +62,7 @@ window.YMW = {
         localStorage.setItem('ymw_wishlist', JSON.stringify(this.wishlist));
         this.updateBadges();
         this.renderWishlist();
+        this.syncWishlistButtons();
     },
 
     updateBadges() {
@@ -113,8 +115,117 @@ window.YMW = {
         return trimmed;
     },
 
+    // --- Toast & Button Feedback ---
+    cartFeedbackTimers: new WeakMap(),
+
+    formatI18n(template, fallback, name) {
+        const raw = template || fallback;
+        return raw.replace(':name', name || '');
+    },
+
+    showToast(message, { variant = 'info', actionLabel = '', onAction = null } = {}) {
+        let container = document.getElementById('ymw-toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'ymw-toast-container';
+            container.className = 'fixed top-24 right-4 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-88 pointer-events-none';
+            document.body.appendChild(container);
+        }
+
+        while (container.children.length >= 3) {
+            container.firstElementChild?.remove();
+        }
+
+        const iconMap = {
+            cart: `<div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>`,
+            wishlist: `<div class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                </svg>
+            </div>`,
+            info: `<div class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>`,
+        };
+
+        const toast = document.createElement('div');
+        toast.setAttribute('role', 'status');
+        toast.className = 'pointer-events-auto bg-white border border-stone-200 border-l-4 border-l-[#8B5E3C] rounded-xl shadow-lg p-3.5 flex items-center gap-3 transition-all duration-200 opacity-0 translate-y-2';
+
+        const actionBtnHtml = actionLabel
+            ? `<button type="button" data-toast-action class="mt-1 text-[11px] font-semibold text-[#8B5E3C] hover:underline cursor-pointer">${this.escapeHtml(actionLabel)}</button>`
+            : '';
+
+        toast.innerHTML = `
+            ${iconMap[variant] || iconMap.info}
+            <div class="grow min-w-0">
+                <p class="text-xs font-medium text-stone-800 leading-snug">${this.escapeHtml(message)}</p>
+                ${actionBtnHtml}
+            </div>
+            <button type="button" data-toast-close class="p-1 text-stone-400 hover:text-stone-700 rounded-lg transition-colors cursor-pointer shrink-0" aria-label="${this.escapeHtml(window.YMW_I18N?.close || 'Tutup')}">
+                <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        `;
+
+        const dismiss = () => {
+            toast.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.remove(), 200);
+        };
+
+        toast.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
+        if (onAction) {
+            toast.querySelector('[data-toast-action]')?.addEventListener('click', () => {
+                dismiss();
+                onAction();
+            });
+        }
+
+        container.appendChild(toast);
+        requestAnimationFrame(() => {
+            toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(dismiss, 3200);
+    },
+
+    indicateCartAdded(productId) {
+        const buttons = document.querySelectorAll(`[data-cart-btn][data-product-id="${productId}"]`);
+        buttons.forEach((btn) => {
+            if (!btn.dataset.originalHtml) {
+                btn.dataset.originalHtml = btn.innerHTML;
+            }
+            const existingTimer = this.cartFeedbackTimers.get(btn);
+            if (existingTimer) {
+                clearTimeout(existingTimer);
+            }
+
+            btn.classList.remove('bg-[#8B5E3C]', 'hover:bg-[#7A5235]');
+            btn.classList.add('bg-emerald-700', 'hover:bg-emerald-800');
+            btn.innerHTML = `<svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"/></svg>`;
+
+            const timer = setTimeout(() => {
+                btn.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
+                btn.classList.add('bg-[#8B5E3C]', 'hover:bg-[#7A5235]');
+                if (btn.dataset.originalHtml) {
+                    btn.innerHTML = btn.dataset.originalHtml;
+                }
+                this.cartFeedbackTimers.delete(btn);
+            }, 1200);
+
+            this.cartFeedbackTimers.set(btn, timer);
+        });
+    },
+
     // --- Cart Actions ---
-    addToCart(product, openAfter = true, qtyToAdd = null) {
+    addToCart(product, openAfter = false, qtyToAdd = null, showFeedback = true) {
         if (!this.cart) {
             const saved = localStorage.getItem('ymw_cart');
             if (saved) {
@@ -153,6 +264,16 @@ window.YMW = {
 
         if (openAfter) {
             this.openDrawer('cart');
+        } else if (showFeedback) {
+            this.indicateCartAdded(normalizedProduct.id);
+            this.showToast(
+                this.formatI18n(window.YMW_I18N?.addedToCart, ':name ditambahkan ke keranjang.', normalizedProduct.name),
+                {
+                    variant: 'cart',
+                    actionLabel: window.YMW_I18N?.viewCart || 'Lihat Keranjang',
+                    onAction: () => this.openDrawer('cart'),
+                }
+            );
         }
     },
 
@@ -189,9 +310,47 @@ window.YMW = {
     },
 
     // --- Wishlist Actions ---
+    isInWishlist(productId) {
+        return this.wishlist.some(item => item.id == productId);
+    },
+
+    syncWishlistButtons() {
+        const buttons = document.querySelectorAll('[data-wishlist-btn]');
+        buttons.forEach((btn) => {
+            const productId = btn.dataset.productId;
+            if (!productId) return;
+
+            const active = this.isInWishlist(productId);
+            const activeClasses = (btn.dataset.activeClasses || '').split(/\s+/).filter(Boolean);
+            const inactiveClasses = (btn.dataset.inactiveClasses || '').split(/\s+/).filter(Boolean);
+
+            if (active) {
+                inactiveClasses.forEach(cls => btn.classList.remove(cls));
+                activeClasses.forEach(cls => btn.classList.add(cls));
+            } else {
+                activeClasses.forEach(cls => btn.classList.remove(cls));
+                inactiveClasses.forEach(cls => btn.classList.add(cls));
+            }
+
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            btn.dataset.wishlisted = active ? 'true' : 'false';
+
+            const nextTitle = active ? btn.dataset.removeTitle : btn.dataset.addTitle;
+            const nextLabel = active ? btn.dataset.removeLabel : btn.dataset.addLabel;
+            if (nextTitle) btn.setAttribute('title', nextTitle);
+            if (nextLabel) btn.setAttribute('aria-label', nextLabel);
+
+            const svg = btn.querySelector('svg');
+            if (svg) {
+                svg.setAttribute('fill', active ? 'currentColor' : 'none');
+            }
+        });
+    },
+
     toggleWishlist(product, openAfter = false) {
         const index = this.wishlist.findIndex(item => item.id == product.id);
-        if (index > -1) {
+        const added = index === -1;
+        if (!added) {
             this.wishlist.splice(index, 1);
         } else {
             this.wishlist.push({
@@ -207,6 +366,20 @@ window.YMW = {
 
         if (openAfter) {
             this.openDrawer('wishlist');
+        } else if (added) {
+            this.showToast(
+                this.formatI18n(window.YMW_I18N?.addedToWishlist, ':name ditambahkan ke wishlist.', product.name),
+                {
+                    variant: 'wishlist',
+                    actionLabel: window.YMW_I18N?.viewWishlist || 'Lihat Wishlist',
+                    onAction: () => this.openDrawer('wishlist'),
+                }
+            );
+        } else {
+            this.showToast(
+                this.formatI18n(window.YMW_I18N?.removedFromWishlist, ':name dihapus dari wishlist.', product.name),
+                { variant: 'info' }
+            );
         }
     },
 
@@ -218,7 +391,7 @@ window.YMW = {
     moveWishlistToCart(id) {
         const item = this.wishlist.find(i => i.id == id);
         if (item) {
-            this.addToCart(item, false);
+            this.addToCart(item, false, null, false);
             this.removeFromWishlist(id);
             this.openDrawer('cart');
         }
@@ -396,7 +569,7 @@ window.YMW = {
 
     // --- Checkout & Direct Buy Helpers ---
     buyNow(product) {
-        this.addToCart(product, false);
+        this.addToCart(product, false, null, false);
         window.location.href = '/checkout';
     },
 

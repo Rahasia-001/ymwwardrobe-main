@@ -547,4 +547,27 @@ class AdminDashboardTest extends TestCase
         $this->assertSame('yearly', $yearlyResponse->json('period'));
         $this->assertCount(5, $yearlyResponse->json('labels'));
     }
+
+    public function test_admin_dashboard_displays_user_profile_avatars_for_admin_and_recent_order_customers(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $admin->update(['avatar' => 'avatars/admin-avatar.jpg']);
+
+        $customer = User::factory()->create([
+            'name' => 'Pelanggan Avatar Dashboard',
+            'avatar' => 'avatars/customer-dashboard.jpg',
+        ]);
+
+        Order::factory()->withStatus('processing')->create([
+            'user_id' => $customer->id,
+            'order_number' => 'YMW-AVATAR-DASH-01',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+
+        $response->assertOk()
+            ->assertSee($admin->avatar_url)
+            ->assertSee($customer->avatar_url)
+            ->assertSee('Pelanggan Avatar Dashboard');
+    }
 }

@@ -317,8 +317,21 @@
                                     <span class="block text-[10px] text-stone-400 font-sans">{{ $order->created_at->format('d M Y, H:i') }}</span>
                                 </td>
                                 <td class="px-5 py-3.5">
-                                    <span class="font-medium text-stone-800">{{ $order->user?->name ?? '-' }}</span>
-                                    <span class="block text-[10px] text-stone-400">{{ $order->user?->phone ?? '-' }}</span>
+                                    <div class="flex items-center space-x-2.5">
+                                        @if ($order->user?->avatar_url)
+                                            <img src="{{ $order->user->avatar_url }}"
+                                                 alt="{{ $order->user->name }}"
+                                                 class="w-8 h-8 rounded-full object-cover border border-stone-200 shrink-0">
+                                        @else
+                                            <div class="w-8 h-8 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                                                {{ strtoupper(mb_substr($order->user?->name ?? 'U', 0, 1)) }}
+                                            </div>
+                                        @endif
+                                        <div class="min-w-0">
+                                            <span class="font-medium text-stone-800 block truncate">{{ $order->user?->name ?? '-' }}</span>
+                                            <span class="block text-[10px] text-stone-400">{{ $order->user?->phone ?? '-' }}</span>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5 font-semibold text-stone-900">
                                     Rp {{ number_format($order->total_amount, 0, ',', '.') }}

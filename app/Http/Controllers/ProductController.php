@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\Review;
-use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
 {
@@ -49,30 +47,12 @@ class ProductController extends Controller
         $averageRating = $reviews->avg('rating') ?: 0;
         $reviewCount = $reviews->count();
 
-        // Ambil order yang bisa di-review oleh user yang login (status completed & belum di-review)
-        $reviewableOrders = collect();
-        if (Auth::check()) {
-            $userId = Auth::id();
-            $alreadyReviewedOrderIds = Review::where('user_id', $userId)
-                ->where('product_id', $product->id)
-                ->pluck('order_id');
-
-            $reviewableOrders = Auth::user()->orders()
-                ->where('status', 'completed')
-                ->whereHas('items', function ($query) use ($product) {
-                    $query->where('product_id', $product->id);
-                })
-                ->whereNotIn('id', $alreadyReviewedOrderIds)
-                ->get();
-        }
-
         return view('products.show', compact(
             'product',
             'relatedProducts',
             'reviews',
             'averageRating',
             'reviewCount',
-            'reviewableOrders',
         ));
     }
 }
